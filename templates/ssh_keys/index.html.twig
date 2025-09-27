@@ -1,0 +1,295 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}SSH Keys - Shellock{% endblock %}
+
+{% block body %}
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <h1 class="text-3xl font-bold text-gray-900">SSH Keys</h1>
+        <button type="button" class="btn btn-primary" onclick="showAddSshKeyModal()">
+            ➕ Add SSH Key
+        </button>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="text-lg font-semibold text-gray-900">Your SSH Keys</h2>
+        </div>
+        <div class="card-body">
+            {% if sshKeys|length > 0 %}
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fingerprint</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Last Used</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            {% for sshKey in sshKeys %}
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm font-medium text-gray-900">{{ sshKey.name }}</div>
+                                        {% if sshKey.comment %}
+                                            <div class="text-sm text-gray-500">{{ sshKey.comment }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
+                                            {% if sshKey.keyType == 'ssh-ed25519' %}bg-green-100 text-green-800
+                                            {% elseif sshKey.keyType == 'ssh-rsa' %}bg-blue-100 text-blue-800
+                                            {% elseif sshKey.keyType == 'ecdsa-sha2-nistp256' %}bg-purple-100 text-purple-800
+                                            {% else %}bg-gray-100 text-gray-800{% endif %}">
+                                            {{ sshKey.keyType }}
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-900">
+                                        {{ sshKey.fingerprint }}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        {% if sshKey.isActive %}
+                                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                                Active
+                                            </span>
+                                        {% else %}
+                                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                                                Inactive
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        {{ sshKey.createdAt|date('Y-m-d H:i') }}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        {% if sshKey.lastUsed %}
+                                            {{ sshKey.lastUsed|date('Y-m-d H:i') }}
+                                        {% else %}
+                                            Never
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                        <button onclick="toggleSshKey('{{ sshKey.id }}', {{ sshKey.isActive ? 'false' : 'true' }})"
+                                                class="text-indigo-600 hover:text-indigo-900 mr-3">
+                                            {% if sshKey.isActive %}⏸️ Disable{% else %}▶️ Enable{% endif %}
+                                        </button>
+                                        <button onclick="viewSshKey('{{ sshKey.id }}', '{{ sshKey.publicKey|e }}')"
+                                                class="text-blue-600 hover:text-blue-900 mr-3">
+                                            👁️ View
+                                        </button>
+                                        <button onclick="deleteSshKey('{{ sshKey.id }}', '{{ sshKey.name }}')"
+                                                class="text-red-600 hover:text-red-900">
+                                            🗑️ Delete
+                                        </button>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-8">
+                    <div class="text-6xl mb-4">🔑</div>
+                    <p class="text-gray-500 mb-4">No SSH keys found.</p>
+                    <button type="button" class="btn btn-primary" onclick="showAddSshKeyModal()">Add your first SSH key</button>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="text-lg font-semibold text-gray-900">How to generate SSH keys</h2>
+        </div>
+        <div class="card-body">
+            <div class="space-y-4">
+                <div>
+                    <h3 class="font-medium text-gray-900 mb-2">1. Generate a new SSH key pair</h3>
+                    <pre class="bg-gray-100 p-3 rounded text-sm overflow-x-auto"><code>ssh-keygen -t ed25519 -C "your_email@example.com"</code></pre>
+                </div>
+                <div>
+                    <h3 class="font-medium text-gray-900 mb-2">2. Copy your public key</h3>
+                    <pre class="bg-gray-100 p-3 rounded text-sm overflow-x-auto"><code>cat ~/.ssh/id_ed25519.pub</code></pre>
+                </div>
+                <div>
+                    <h3 class="font-medium text-gray-900 mb-2">3. Add the public key to this manager</h3>
+                    <p class="text-gray-600">Paste the content of your public key file into the form above.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add SSH Key Modal -->
+<div id="addSshKeyModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-full max-w-2xl shadow-lg rounded-md bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg font-medium text-gray-900 mb-4">Add SSH Key</h3>
+            <form id="addSshKeyForm" class="space-y-4">
+                <div>
+                    <label for="keyName" class="block text-sm font-medium text-gray-700">Key Name</label>
+                    <input type="text" id="keyName" name="name" required
+                           class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                           placeholder="e.g., MacBook Pro, Work Laptop">
+                </div>
+                <div>
+                    <label for="publicKey" class="block text-sm font-medium text-gray-700">Public Key</label>
+                    <textarea id="publicKey" name="publicKey" rows="4" required
+                              class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                              placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5... user@example.com"></textarea>
+                    <p class="mt-1 text-sm text-gray-500">Paste the content of your ~/.ssh/id_*.pub file</p>
+                </div>
+                <div>
+                    <label for="comment" class="block text-sm font-medium text-gray-700">Comment (optional)</label>
+                    <input type="text" id="comment" name="comment"
+                           class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                           placeholder="Additional description">
+                </div>
+                <div class="flex justify-end space-x-3 pt-4">
+                    <button type="button" onclick="hideAddSshKeyModal()"
+                            class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-500">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                            class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        Add SSH Key
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- View SSH Key Modal -->
+<div id="viewSshKeyModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-full max-w-4xl shadow-lg rounded-md bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg font-medium text-gray-900 mb-4">SSH Key Details</h3>
+            <div class="bg-gray-50 p-4 rounded-lg">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Public Key</label>
+                <div class="bg-black text-green-400 p-4 rounded font-mono text-sm overflow-x-auto">
+                    <code id="sshKeyContent"></code>
+                    <button onclick="copySshKey()" class="ml-2 text-blue-400 hover:text-blue-300">
+                        📋 Copy
+                    </button>
+                </div>
+            </div>
+            <div class="flex justify-end pt-4">
+                <button type="button" onclick="hideViewSshKeyModal()"
+                        class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-500">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function showAddSshKeyModal() {
+    document.getElementById('addSshKeyModal').classList.remove('hidden');
+}
+
+function hideAddSshKeyModal() {
+    document.getElementById('addSshKeyModal').classList.add('hidden');
+    document.getElementById('addSshKeyForm').reset();
+}
+
+function showViewSshKeyModal() {
+    document.getElementById('viewSshKeyModal').classList.remove('hidden');
+}
+
+function hideViewSshKeyModal() {
+    document.getElementById('viewSshKeyModal').classList.add('hidden');
+}
+
+function viewSshKey(keyId, publicKey) {
+    document.getElementById('sshKeyContent').textContent = publicKey;
+    showViewSshKeyModal();
+}
+
+function copySshKey() {
+    const keyContent = document.getElementById('sshKeyContent').textContent;
+    copyToClipboard(keyContent);
+    showNotification('SSH key copied to clipboard!', 'success');
+}
+
+document.getElementById('addSshKeyForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const formData = new FormData(this);
+    const data = {
+        name: formData.get('name'),
+        publicKey: formData.get('publicKey'),
+        comment: formData.get('comment')
+    };
+
+    // Remove empty comment
+    if (!data.comment) {
+        delete data.comment;
+    }
+
+    makeRequest('/api/user/ssh-keys', {
+        method: 'POST',
+        body: JSON.stringify(data)
+    })
+    .then(response => {
+        showNotification('SSH key added successfully!', 'success');
+        hideAddSshKeyModal();
+        // Reload the page to show the new key
+        window.location.reload();
+    })
+    .catch(error => {
+        showNotification('Failed to add SSH key: ' + error.message, 'danger');
+    });
+});
+
+function deleteSshKey(keyId, keyName) {
+    if (!confirm(`Are you sure you want to delete SSH key "${keyName}"? This action cannot be undone.`)) {
+        return;
+    }
+
+    makeRequest(`/api/user/ssh-keys/${keyId}`, {
+        method: 'DELETE'
+    })
+    .then(response => {
+        showNotification('SSH key deleted successfully!', 'success');
+        // Reload the page to update the key list
+        window.location.reload();
+    })
+    .catch(error => {
+        showNotification('Failed to delete SSH key: ' + error.message, 'danger');
+    });
+}
+
+function toggleSshKey(keyId, newStatus) {
+    makeRequest(`/api/user/ssh-keys/${keyId}/toggle`, {
+        method: 'PATCH'
+    })
+    .then(response => {
+        showNotification('SSH key status updated!', 'success');
+        // Reload the page to update the status
+        window.location.reload();
+    })
+    .catch(error => {
+        showNotification('Failed to update SSH key status: ' + error.message, 'danger');
+    });
+}
+
+// Close modals when clicking outside
+document.getElementById('addSshKeyModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        hideAddSshKeyModal();
+    }
+});
+
+document.getElementById('viewSshKeyModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        hideViewSshKeyModal();
+    }
+});
+</script>
+{% endblock %}

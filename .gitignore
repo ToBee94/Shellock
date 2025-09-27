@@ -1,0 +1,78 @@
+# Symfony/PHP specific
+
+# Vendor directory
+/vendor/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Cache and logs
+/var/cache/*
+/var/log/*
+!var/cache/.gitkeep
+!var/log/.gitkeep
+
+# Sessions
+/var/sessions/*
+!var/sessions/.gitkeep
+
+# PHPUnit
+/phpunit.xml
+/.phpunit.result.cache
+/coverage/
+
+# Composer
+composer.phar
+
+#Docker
+supervisord.pid
+supervisord.lock
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# Public bundles
+/public/bundles/
+
+# Doctrine migrations status
+/migrations/.version
+###> symfony/framework-bundle ###
+/.env.local
+/.env.local.php
+/.env.*.local
+/config/secrets/prod/prod.decrypt.private.php
+/public/bundles/
+/var/
+/vendor/
+###< symfony/framework-bundle ###
+###> phpunit/phpunit ###
+/phpunit.xml
+/.phpunit.cache/
+###< phpunit/phpunit ###
+
+###> symfony/webpack-encore-bundle ###
+/node_modules/
+/public/build/
+/public/css
+/public/js
+npm-debug.log
+yarn-error.log
+###< symfony/webpack-encore-bundle ###
+/supervisord.log
+/.editorconfig
+/composer.lock
+/symfony.lock

@@ -1,0 +1,28 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Server Already Registered - Shellock{% endblock %}
+
+{% block body %}
+<div class="flex items-center justify-center min-h-screen">
+    <div class="w-full max-w-md">
+        <div class="card shadow-lg">
+            <div class="card-body text-center">
+                <div class="text-6xl mb-4 text-green-500">✅</div>
+                <h2 class="text-2xl font-bold text-gray-900 mb-4">Server Already Registered</h2>
+                <p class="text-gray-600 mb-4">
+                    The server <strong>{{ server.hostname }}</strong> has already been registered.
+                </p>
+                <div class="space-y-2 text-sm text-gray-500">
+                    <p>Registered on: {{ server.registeredAt|date('Y-m-d H:i:s') }}</p>
+                    <p>Unit: {{ server.unit.name }}</p>
+                </div>
+                <div class="mt-6">
+                    <a href="{{ path('servers') }}" class="btn btn-primary">
+                        ← Back to Servers
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

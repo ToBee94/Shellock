@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Shellock{% endblock %}</title>
+
+    {{ encore_entry_link_tags('app') }}
+
+    {% block stylesheets %}{% endblock %}
+</head>
+<body class="bg-gray-50 min-h-screen">
+    {% if app.user %}
+    <nav class="bg-gray-900 shadow-lg">
+        <div class="container mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center space-x-8">
+                    <a href="{{ path('dashboard') }}" class="text-white text-xl font-semibold">
+                        🔐 Shellock
+                    </a>
+
+                    <div class="hidden md:flex space-x-4">
+                        <a href="{{ path('dashboard') }}" class="nav-link {{ app.request.get('_route') == 'dashboard' ? 'nav-link-active' : 'nav-link-inactive' }}">
+                            📊 Dashboard
+                        </a>
+                        {% if app.user.hasPermission('manage_ssh_keys') %}
+                        <a href="{{ path('ssh_keys') }}" class="nav-link {{ app.request.get('_route') starts with 'ssh_key' ? 'nav-link-active' : 'nav-link-inactive' }}">
+                            🔑 SSH Keys
+                        </a>
+                        {% endif %}
+                        {% if app.user.hasPermission('manage_servers') %}
+                        <a href="{{ path('servers') }}" class="nav-link {{ app.request.get('_route') starts with 'server' ? 'nav-link-active' : 'nav-link-inactive' }}">
+                            🖥️ Servers
+                        </a>
+                        {% endif %}
+                        {% if app.user.hasPermission('manage_users') %}
+                        <a href="{{ path('users') }}" class="nav-link {{ app.request.get('_route') starts with 'user' ? 'nav-link-active' : 'nav-link-inactive' }}">
+                            👥 Users
+                        </a>
+                        {% endif %}
+                        {% if app.user.hasPermission('view_audit_logs') %}
+                        <a href="{{ path('audit_logs') }}" class="nav-link {{ app.request.get('_route') starts with 'audit_log' ? 'nav-link-active' : 'nav-link-inactive' }}">
+                            📋 Audit Logs
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-4">
+                    <div class="dropdown">
+                        <button type="button" class="flex items-center space-x-2 text-gray-300 hover:text-white" data-dropdown-toggle>
+                            <span>👤 {{ app.user.username }}</span>
+                            <span>⬇️</span>
+                        </button>
+                        <div id="dropdown-menu" class="dropdown-menu hidden">
+                            <a href="{{ path('profile') }}" class="dropdown-item">👤 Profile</a>
+                            <a href="{{ path('logout') }}" class="dropdown-item">🚪 Logout</a>
+                        </div>
+                    </div>
+
+                    <button type="button" class="md:hidden text-gray-300 hover:text-white" data-mobile-menu>
+                        ☰
+                    </button>
+                </div>
+            </div>
+
+            <div id="mobile-menu" class="hidden md:hidden py-4 border-t border-gray-700">
+                <div class="flex flex-col space-y-2">
+                    <a href="{{ path('dashboard') }}" class="nav-link {{ app.request.get('_route') == 'dashboard' ? 'nav-link-active' : 'nav-link-inactive' }}">
+                        📊 Dashboard
+                    </a>
+                    {% if app.user.hasPermission('manage_ssh_keys') %}
+                    <a href="{{ path('ssh_keys') }}" class="nav-link {{ app.request.get('_route') starts with 'ssh_key' ? 'nav-link-active' : 'nav-link-inactive' }}">
+                        🔑 SSH Keys
+                    </a>
+                    {% endif %}
+                    {% if app.user.hasPermission('manage_servers') %}
+                    <a href="{{ path('servers') }}" class="nav-link {{ app.request.get('_route') starts with 'server' ? 'nav-link-active' : 'nav-link-inactive' }}">
+                        🖥️ Servers
+                    </a>
+                    {% endif %}
+                    {% if app.user.hasPermission('manage_users') %}
+                    <a href="{{ path('users') }}" class="nav-link {{ app.request.get('_route') starts with 'user' ? 'nav-link-active' : 'nav-link-inactive' }}">
+                        👥 Users
+                    </a>
+                    {% endif %}
+                    {% if app.user.hasPermission('view_audit_logs') %}
+                    <a href="{{ path('audit_logs') }}" class="nav-link {{ app.request.get('_route') starts with 'audit_log' ? 'nav-link-active' : 'nav-link-inactive' }}">
+                        📋 Audit Logs
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+    {% endif %}
+
+    <main class="container mx-auto px-4 py-8">
+        {% for message in app.flashes('success') %}
+            <div class="alert alert-success" data-auto-dismiss="5000">
+                ✅ {{ message }}
+            </div>
+        {% endfor %}
+
+        {% for message in app.flashes('error') %}
+            <div class="alert alert-danger" data-auto-dismiss="5000">
+                ❌ {{ message }}
+            </div>
+        {% endfor %}
+
+        {% for message in app.flashes('warning') %}
+            <div class="alert alert-warning" data-auto-dismiss="5000">
+                ⚠️ {{ message }}
+            </div>
+        {% endfor %}
+
+        {% for message in app.flashes('info') %}
+            <div class="alert alert-info" data-auto-dismiss="5000">
+                ℹ️ {{ message }}
+            </div>
+        {% endfor %}
+
+        {% block body %}{% endblock %}
+    </main>
+
+    {{ encore_entry_script_tags('app') }}
+    {% block javascripts %}{% endblock %}
+</body>
+</html>

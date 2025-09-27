@@ -1,0 +1,7 @@
+{% if errors|length > 0 %}
+    <div class="form-error">
+        {% for error in errors %}
+            <div>{{ error.message }}</div>
+        {% endfor %}
+    </div>
+{% endif %}

@@ -1,0 +1,84 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Register - Shellock{% endblock %}
+
+{% block body %}
+<div class="flex items-center justify-center min-h-screen">
+    <div class="w-full max-w-2xl">
+        <div class="card shadow-lg">
+            <div class="card-body">
+                <div class="text-center mb-6">
+                    <div class="text-6xl mb-4">👤</div>
+                    <h2 class="text-2xl font-bold text-gray-900 mb-2">Create Account</h2>
+                    <p class="text-gray-600">Register for Shellock</p>
+                </div>
+
+                {{ form_start(form, {'attr': {'class': 'space-y-6', 'novalidate': 'novalidate'}}) }}
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        {{ form_label(form.username, 'Username', {'label_attr': {'class': 'form-label'}}) }}
+                        <div class="input-group">
+                            <span class="input-group-text">👤</span>
+                            {{ form_widget(form.username) }}
+                        </div>
+                        {{ form_errors(form.username) }}
+                    </div>
+                    <div>
+                        {{ form_label(form.email, 'Email', {'label_attr': {'class': 'form-label'}}) }}
+                        <div class="input-group">
+                            <span class="input-group-text">📧</span>
+                            {{ form_widget(form.email) }}
+                        </div>
+                        {{ form_errors(form.email) }}
+                    </div>
+                </div>
+
+                <div>
+                    {{ form_label(form.password, 'Password', {'label_attr': {'class': 'form-label'}}) }}
+                    <div class="input-group">
+                        <span class="input-group-text">🔒</span>
+                        {{ form_widget(form.password) }}
+                    </div>
+                    {{ form_errors(form.password) }}
+                </div>
+
+                <div>
+                    {{ form_label(form.unitName, 'Organization Name', {'label_attr': {'class': 'form-label'}}) }}
+                    <div class="input-group">
+                        <span class="input-group-text">🏢</span>
+                        {{ form_widget(form.unitName) }}
+                    </div>
+                    {{ form_errors(form.unitName) }}
+                </div>
+
+                <div>
+                    {{ form_label(form.unitDescription, 'Organization Description (Optional)', {'label_attr': {'class': 'form-label'}}) }}
+                    <div class="input-group">
+                        <span class="input-group-text">📝</span>
+                        {{ form_widget(form.unitDescription) }}
+                    </div>
+                    {{ form_errors(form.unitDescription) }}
+                </div>
+
+                {{ form_rest(form) }}
+
+                <button type="submit" class="btn btn-success btn-lg w-full">
+                    👤 Create Account
+                </button>
+
+                {{ form_end(form) }}
+
+                <div class="text-center mt-6">
+                    <p class="text-gray-600">
+                        Already have an account?
+                        <a href="{{ path('login') }}" class="text-primary-600 hover:text-primary-700 font-medium">
+                            Sign in here
+                        </a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

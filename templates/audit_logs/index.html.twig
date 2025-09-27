@@ -1,0 +1,333 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Audit Logs - Shellock{% endblock %}
+
+{% block body %}
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <h1 class="text-3xl font-bold text-gray-900">Audit Logs</h1>
+        <div class="flex space-x-3">
+            <a href="{{ path('audit_logs_statistics') }}" class="btn btn-secondary">
+                📊 Statistics
+            </a>
+            {% if currentUser.hasPermission('export_audit_logs') %}
+                <button onclick="exportAuditLogs()" class="btn btn-primary">
+                    📥 Export
+                </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="text-lg font-semibold text-gray-900">Filter Audit Logs</h2>
+        </div>
+        <div class="card-body">
+            <form id="auditLogFilters" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                    <label for="action" class="block text-sm font-medium text-gray-700 mb-1">Action</label>
+                    <select id="action" name="action" class="form-select">
+                        <option value="">All Actions</option>
+                        {% for action in availableActions %}
+                            <option value="{{ action }}">{{ action|replace({'_': ' '})|title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="resourceType" class="block text-sm font-medium text-gray-700 mb-1">Resource Type</label>
+                    <select id="resourceType" name="resourceType" class="form-select">
+                        <option value="">All Types</option>
+                        {% for type in availableResourceTypes %}
+                            <option value="{{ type }}">{{ type|replace({'_': ' '})|title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="severity" class="block text-sm font-medium text-gray-700 mb-1">Severity</label>
+                    <select id="severity" name="severity" class="form-select">
+                        <option value="">All Severities</option>
+                        {% for level in severityLevels %}
+                            <option value="{{ level }}">{{ level|title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="startDate" class="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+                    <input type="date" id="startDate" name="startDate" class="form-input">
+                </div>
+
+                <div>
+                    <label for="endDate" class="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+                    <input type="date" id="endDate" name="endDate" class="form-input">
+                </div>
+
+                <div class="flex items-end">
+                    <button type="button" onclick="loadAuditLogs()" class="btn btn-primary w-full">
+                        🔍 Filter
+                    </button>
+                </div>
+
+                <div class="flex items-end">
+                    <button type="button" onclick="clearFilters()" class="btn btn-secondary w-full">
+                        🗑️ Clear
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="text-lg font-semibold text-gray-900">Audit Log Entries</h2>
+            <div id="logCount" class="text-sm text-gray-500"></div>
+        </div>
+        <div class="card-body">
+            <div id="loadingSpinner" class="text-center py-8 hidden">
+                <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                <p class="mt-2 text-gray-500">Loading audit logs...</p>
+            </div>
+
+            <div id="auditLogsContainer">
+                <div class="text-center py-8 text-gray-500">
+                    Use the filters above to load audit logs
+                </div>
+            </div>
+
+            <div id="loadMoreContainer" class="mt-4 text-center hidden">
+                <button onclick="loadMoreAuditLogs()" class="btn btn-secondary">
+                    Load More
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentOffset = 0;
+let hasMore = false;
+let currentFilters = {};
+
+function showLoading() {
+    document.getElementById('loadingSpinner').classList.remove('hidden');
+}
+
+function hideLoading() {
+    document.getElementById('loadingSpinner').classList.add('hidden');
+}
+
+function updateLogCount(count, total) {
+    const countEl = document.getElementById('logCount');
+    countEl.textContent = `Showing ${count} of ${total} entries`;
+}
+
+function clearFilters() {
+    document.getElementById('auditLogFilters').reset();
+    document.getElementById('auditLogsContainer').innerHTML = `
+        <div class="text-center py-8 text-gray-500">
+            Use the filters above to load audit logs
+        </div>
+    `;
+    document.getElementById('loadMoreContainer').classList.add('hidden');
+    document.getElementById('logCount').textContent = '';
+    currentOffset = 0;
+    hasMore = false;
+    currentFilters = {};
+}
+
+function getFilters() {
+    const form = document.getElementById('auditLogFilters');
+    const formData = new FormData(form);
+    const filters = {};
+
+    for (let [key, value] of formData.entries()) {
+        if (value.trim()) {
+            filters[key] = value;
+        }
+    }
+
+    return filters;
+}
+
+function loadAuditLogs() {
+    currentOffset = 0;
+    currentFilters = getFilters();
+    console.log('Loading audit logs with filters:', currentFilters);
+    fetchAuditLogs(true);
+}
+
+function loadMoreAuditLogs() {
+    currentOffset += 100;
+    fetchAuditLogs(false);
+}
+
+function fetchAuditLogs(reset = false) {
+    showLoading();
+
+    const params = new URLSearchParams({
+        limit: '100',
+        offset: currentOffset.toString(),
+        ...currentFilters
+    });
+
+    console.log('Fetching audit logs from:', `/api/audit-logs?${params}`);
+    makeRequest(`/api/audit-logs?${params}`)
+        .then(data => {
+            hideLoading();
+            console.log('Received audit logs data:', data);
+
+            if (data.error) {
+                showNotification(data.error, 'danger');
+                return;
+            }
+
+            const container = document.getElementById('auditLogsContainer');
+
+            if (reset) {
+                container.innerHTML = '';
+            }
+
+            if (data.auditLogs.length === 0 && reset) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-gray-500">
+                        No audit logs found matching the selected criteria
+                    </div>
+                `;
+                document.getElementById('loadMoreContainer').classList.add('hidden');
+                updateLogCount(0, 0);
+                return;
+            }
+
+            const auditLogsHTML = data.auditLogs.map(log => renderAuditLogRow(log)).join('');
+
+            if (reset) {
+                container.innerHTML = `
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Timestamp</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Resource</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Severity</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200" id="auditLogRows">
+                                ${auditLogsHTML}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            } else {
+                document.getElementById('auditLogRows').insertAdjacentHTML('beforeend', auditLogsHTML);
+            }
+
+            hasMore = data.pagination.hasMore;
+            document.getElementById('loadMoreContainer').classList.toggle('hidden', !hasMore);
+
+            const totalShown = currentOffset + data.auditLogs.length;
+            updateLogCount(totalShown, data.pagination.total);
+        })
+        .catch(error => {
+            hideLoading();
+            showNotification('Failed to load audit logs: ' + error.message, 'danger');
+        });
+}
+
+function renderAuditLogRow(log) {
+    const severityColors = {
+        'low': 'bg-gray-100 text-gray-800',
+        'info': 'bg-blue-100 text-blue-800',
+        'warning': 'bg-yellow-100 text-yellow-800',
+        'high': 'bg-orange-100 text-orange-800',
+        'critical': 'bg-red-100 text-red-800'
+    };
+
+    return `
+        <tr>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${log.timestamp}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${log.username || 'System'}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${log.action.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                <div>${log.resourceType.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</div>
+                ${log.resourceName ? `<div class="text-xs text-gray-500">${log.resourceName}</div>` : ''}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap">
+                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${severityColors[log.severity] || 'bg-gray-100 text-gray-800'}">
+                    ${log.severity.charAt(0).toUpperCase() + log.severity.slice(1)}
+                </span>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                <a href="/audit-logs/${log.id}" class="text-blue-600 hover:text-blue-900">👁️ View</a>
+            </td>
+        </tr>
+    `;
+}
+
+function exportAuditLogs() {
+    const filters = getFilters();
+    const params = new URLSearchParams(filters);
+
+    makeRequest(`/api/audit-logs/export?${params}`)
+        .then(data => {
+            if (data.error) {
+                showNotification(data.error, 'danger');
+                return;
+            }
+
+            // Create and download CSV
+            const csv = convertToCSV(data.auditLogs);
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `audit-logs-${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+
+            showNotification('Audit logs exported successfully', 'success');
+        })
+        .catch(error => {
+            showNotification('Failed to export audit logs: ' + error.message, 'danger');
+        });
+}
+
+function convertToCSV(data) {
+    const headers = ['Timestamp', 'User', 'Action', 'Resource Type', 'Resource Name', 'Severity', 'Description', 'IP Address'];
+    const rows = data.map(log => [
+        log.timestamp,
+        log.username || 'System',
+        log.action,
+        log.resourceType,
+        log.resourceName || '',
+        log.severity,
+        log.description || '',
+        log.ipAddress || ''
+    ]);
+
+    const csvContent = [headers, ...rows]
+        .map(row => row.map(field => `"${(field || '').toString().replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+    return csvContent;
+}
+
+// Load recent logs by default
+document.addEventListener('DOMContentLoaded', function() {
+    // Load without date filter first for debugging
+    loadAuditLogs();
+});
+</script>
+{% endblock %}

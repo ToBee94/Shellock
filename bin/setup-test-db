@@ -1,0 +1,59 @@
+#!/usr/bin/env php
+<?php
+
+// Test database setup script
+require_once dirname(__DIR__).'/vendor/autoload.php';
+
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\ConsoleOutput;
+use Symfony\Component\Dotenv\Dotenv;
+
+// Load test environment
+$dotenv = new Dotenv();
+$dotenv->bootEnv(dirname(__DIR__).'/.env.test');
+
+// Boot kernel
+$kernel = new \Shellock\Kernel('test', true);
+$kernel->boot();
+
+$application = new Application($kernel);
+$application->setAutoExit(false);
+
+$output = new ConsoleOutput();
+
+$output->writeln('<info>Setting up test database...</info>');
+
+try {
+    // Drop database if exists
+    $input = new ArrayInput([
+        'command' => 'doctrine:database:drop',
+        '--force' => true,
+        '--if-exists' => true,
+        '--env' => 'test'
+    ]);
+    $application->run($input, $output);
+
+    // Create database
+    $input = new ArrayInput([
+        'command' => 'doctrine:database:create',
+        '--env' => 'test'
+    ]);
+    $application->run($input, $output);
+
+    // Run migrations
+    $input = new ArrayInput([
+        'command' => 'doctrine:migrations:migrate',
+        '--no-interaction' => true,
+        '--env' => 'test'
+    ]);
+    $application->run($input, $output);
+
+    $output->writeln('<info>✅ Test database setup completed!</info>');
+
+} catch (Exception $e) {
+    $output->writeln('<error>❌ Test database setup failed: ' . $e->getMessage() . '</error>');
+    exit(1);
+}
+
+$kernel->shutdown();

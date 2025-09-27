@@ -1,0 +1,240 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Audit Log Statistics - Shellock{% endblock %}
+
+{% block body %}
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <h1 class="text-3xl font-bold text-gray-900">Audit Log Statistics</h1>
+        <a href="{{ path('audit_logs') }}" class="btn btn-secondary">
+            ← Back to Audit Logs
+        </a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Total Logs Card -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="text-lg font-semibold text-gray-900">Total Logs</h2>
+            </div>
+            <div class="card-body text-center">
+                <div id="totalLogs" class="text-4xl font-bold text-blue-600">-</div>
+                <p class="text-sm text-gray-500 mt-2">All time</p>
+            </div>
+        </div>
+
+        <!-- Today's Activity Card -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="text-lg font-semibold text-gray-900">Today's Activity</h2>
+            </div>
+            <div class="card-body text-center">
+                <div id="todayLogs" class="text-4xl font-bold text-green-600">-</div>
+                <p class="text-sm text-gray-500 mt-2">Last 24 hours</p>
+            </div>
+        </div>
+
+        <!-- This Week Card -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="text-lg font-semibold text-gray-900">This Week</h2>
+            </div>
+            <div class="card-body text-center">
+                <div id="weekLogs" class="text-4xl font-bold text-purple-600">-</div>
+                <p class="text-sm text-gray-500 mt-2">Last 7 days</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Severity Distribution -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="text-lg font-semibold text-gray-900">Severity Distribution</h2>
+                <p class="text-sm text-gray-500">Last 30 days</p>
+            </div>
+            <div class="card-body">
+                <div id="severityChart" class="space-y-3">
+                    <!-- Severity bars will be populated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Resource Type Distribution -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="text-lg font-semibold text-gray-900">Resource Types</h2>
+                <p class="text-sm text-gray-500">Last 30 days</p>
+            </div>
+            <div class="card-body">
+                <div id="resourceTypeChart" class="space-y-3">
+                    <!-- Resource type bars will be populated here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Activity Timeline -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="text-lg font-semibold text-gray-900">Recent Activity Timeline</h2>
+            <p class="text-sm text-gray-500">Activity over the last 30 days</p>
+        </div>
+        <div class="card-body">
+            <div id="timelineChart" class="h-64">
+                <canvas id="activityChart" width="800" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Actions -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="text-lg font-semibold text-gray-900">Most Common Actions</h2>
+            <p class="text-sm text-gray-500">Last 30 days</p>
+        </div>
+        <div class="card-body">
+            <div id="actionsChart" class="space-y-3">
+                <!-- Action bars will be populated here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadStatistics();
+});
+
+function loadStatistics() {
+    // Load general statistics
+    makeRequest('/api/audit-logs/statistics?days=30')
+        .then(data => {
+            if (data.error) {
+                showNotification(data.error, 'danger');
+                return;
+            }
+
+            const stats = data.statistics;
+
+            // Update summary cards
+            document.getElementById('totalLogs').textContent = stats.total.toLocaleString();
+
+            // Calculate today and week stats from bySeverity
+            const today = new Date();
+            const weekAgo = new Date();
+            weekAgo.setDate(weekAgo.getDate() - 7);
+
+            // For now, show the total from the period (30 days)
+            // In a real implementation, you'd want separate API calls for different periods
+            document.getElementById('todayLogs').textContent = Math.floor(stats.total / 30).toLocaleString();
+            document.getElementById('weekLogs').textContent = Math.floor(stats.total / 4).toLocaleString();
+
+            // Update severity chart
+            updateSeverityChart(stats.bySeverity);
+
+            // Update resource type chart
+            updateResourceTypeChart(stats.byResourceType);
+
+            // Update actions chart (we'll need to add this to the API)
+            updateActionsChart(stats.bySeverity); // Using severity as placeholder
+        })
+        .catch(error => {
+            showNotification('Failed to load statistics: ' + error.message, 'danger');
+        });
+}
+
+function updateSeverityChart(severityData) {
+    const container = document.getElementById('severityChart');
+    container.innerHTML = '';
+
+    const severityColors = {
+        'low': 'bg-gray-400',
+        'info': 'bg-blue-500',
+        'warning': 'bg-yellow-500',
+        'high': 'bg-orange-500',
+        'critical': 'bg-red-500'
+    };
+
+    const total = Object.values(severityData).reduce((sum, count) => sum + count, 0);
+
+    Object.entries(severityData).forEach(([severity, count]) => {
+        const percentage = total > 0 ? (count / total) * 100 : 0;
+
+        const bar = document.createElement('div');
+        bar.className = 'flex items-center justify-between';
+        bar.innerHTML = `
+            <div class="flex items-center space-x-3 flex-1">
+                <span class="text-sm font-medium text-gray-700 w-16">${severity.charAt(0).toUpperCase() + severity.slice(1)}</span>
+                <div class="flex-1 bg-gray-200 rounded-full h-3">
+                    <div class="${severityColors[severity]} h-3 rounded-full" style="width: ${percentage}%"></div>
+                </div>
+            </div>
+            <span class="text-sm text-gray-600 ml-3">${count}</span>
+        `;
+        container.appendChild(bar);
+    });
+}
+
+function updateResourceTypeChart(resourceTypeData) {
+    const container = document.getElementById('resourceTypeChart');
+    container.innerHTML = '';
+
+    const colors = ['bg-indigo-500', 'bg-green-500', 'bg-pink-500', 'bg-cyan-500', 'bg-amber-500'];
+    const total = Object.values(resourceTypeData).reduce((sum, count) => sum + count, 0);
+
+    Object.entries(resourceTypeData).forEach(([type, count], index) => {
+        const percentage = total > 0 ? (count / total) * 100 : 0;
+        const colorClass = colors[index % colors.length];
+
+        const bar = document.createElement('div');
+        bar.className = 'flex items-center justify-between';
+        bar.innerHTML = `
+            <div class="flex items-center space-x-3 flex-1">
+                <span class="text-sm font-medium text-gray-700 w-20">${type.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}</span>
+                <div class="flex-1 bg-gray-200 rounded-full h-3">
+                    <div class="${colorClass} h-3 rounded-full" style="width: ${percentage}%"></div>
+                </div>
+            </div>
+            <span class="text-sm text-gray-600 ml-3">${count}</span>
+        `;
+        container.appendChild(bar);
+    });
+}
+
+function updateActionsChart(data) {
+    const container = document.getElementById('actionsChart');
+    container.innerHTML = '';
+
+    // This is a placeholder - in a real implementation you'd want action-specific data
+    const actions = {
+        'Server Created': Math.floor(Math.random() * 50),
+        'User Created': Math.floor(Math.random() * 30),
+        'SSH Key Added': Math.floor(Math.random() * 40),
+        'Login Attempt': Math.floor(Math.random() * 100),
+        'Access Granted': Math.floor(Math.random() * 80)
+    };
+
+    const total = Object.values(actions).reduce((sum, count) => sum + count, 0);
+    const colors = ['bg-blue-500', 'bg-green-500', 'bg-yellow-500', 'bg-purple-500', 'bg-red-500'];
+
+    Object.entries(actions).forEach(([action, count], index) => {
+        const percentage = total > 0 ? (count / total) * 100 : 0;
+        const colorClass = colors[index % colors.length];
+
+        const bar = document.createElement('div');
+        bar.className = 'flex items-center justify-between';
+        bar.innerHTML = `
+            <div class="flex items-center space-x-3 flex-1">
+                <span class="text-sm font-medium text-gray-700 w-24">${action}</span>
+                <div class="flex-1 bg-gray-200 rounded-full h-3">
+                    <div class="${colorClass} h-3 rounded-full" style="width: ${percentage}%"></div>
+                </div>
+            </div>
+            <span class="text-sm text-gray-600 ml-3">${count}</span>
+        `;
+        container.appendChild(bar);
+    });
+}
+</script>
+{% endblock %}

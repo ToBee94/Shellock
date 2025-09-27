@@ -1,0 +1,61 @@
+security:
+    password_hashers:
+        Shellock\Entity\User:
+            algorithm: auto
+
+    providers:
+        app_user_provider:
+            entity:
+                class: Shellock\Entity\User
+                property: email
+
+    firewalls:
+        dev:
+            pattern: ^/(_(profiler|wdt)|css|images|js|build)/
+            security: false
+
+        register:
+            pattern: ^/register$
+            stateless: false
+            security: false
+
+        api_ssh_keys:
+            pattern: ^/api/ssh-keys
+            stateless: true
+            security: false
+
+        api_server_setup:
+            pattern: ^/api/server-setup
+            stateless: true
+            security: false
+
+        api_server_register:
+            pattern: ^/api/servers/register
+            stateless: true
+            security: false
+
+        main:
+            lazy: true
+            provider: app_user_provider
+            form_login:
+                login_path: login
+                check_path: login
+                default_target_path: dashboard
+            logout:
+                path: logout
+                target: login
+            remember_me:
+                secret: '%kernel.secret%'
+                lifetime: 604800 # 1 week
+
+    access_control:
+        - { path: ^/login$, roles: PUBLIC_ACCESS }
+        - { path: ^/register$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/ssh-keys, roles: PUBLIC_ACCESS }
+        - { path: ^/api/server-setup, roles: PUBLIC_ACCESS }
+        - { path: ^/api/servers/register, roles: PUBLIC_ACCESS }
+        - { path: ^/, roles: IS_AUTHENTICATED_FULLY }
+
+    role_hierarchy:
+        ROLE_ADMIN: ROLE_USER
+        ROLE_SUPER_ADMIN: [ROLE_ADMIN, ROLE_ALLOWED_TO_SWITCH]

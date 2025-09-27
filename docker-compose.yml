@@ -1,0 +1,83 @@
+version: '3.8'
+
+services:
+  shellock:
+    hostname: shellock
+    container_name: shellock
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/var/www/html
+    environment:
+      - APP_ENV=dev
+      - DATABASE_URL=mysql://ssh_user:ssh_password@mariadb:3306/ssh_manager?serverVersion=mariadb-10.11.0
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - ssh-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/login"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  mariadb:
+    hostname: mariadb
+    container_name: mariadb
+    image: mariadb:10.11
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: ssh_manager
+      MYSQL_USER: ssh_user
+      MYSQL_PASSWORD: ssh_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    networks:
+      - ssh-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "ssh_user", "-pssh_password"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  test-server:
+    image: debian:12-slim
+    hostname: test-server
+    container_name: ssh-test-server
+    ports:
+      - "2222:22"
+    networks:
+      - ssh-network
+    command: >
+      sh -c "
+        # Install OpenSSH server
+        apt update &&
+        apt install -y openssh-server curl sudo jq &&
+
+        # Generate host keys
+        ssh-keygen -A &&
+
+        # Configure SSH for testing
+        sed -i 's/#PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config &&
+        sed -i 's/#PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config &&
+        sed -i 's/#Port 22/Port 22/' /etc/ssh/sshd_config &&
+
+        echo 'Test server ready! SSH available on port 2222' &&
+        while true; do
+          sleep 3600;
+        done
+      "
+
+volumes:
+  mariadb_data:
+
+networks:
+  ssh-network:
+    driver: bridge

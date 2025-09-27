@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  shellock-test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - APP_ENV=test
+      - DATABASE_URL=mysql://ssh_test:ssh_test_password@mariadb-test:3306/ssh_test?serverVersion=mariadb-10.11.0
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      mariadb-test:
+        condition: service_healthy
+    networks:
+      - ssh-test-network
+    entrypoint: []
+    command: >
+      bash -c "
+        # Wait for database to be ready
+        echo 'Waiting for database to be ready...'
+        until mysql -hmariadb-test -ussh_test -pssh_test_password -e 'SELECT 1;' ssh_test > /dev/null 2>&1; do
+          echo 'Database not ready, waiting...'
+          sleep 3
+        done
+        echo 'Database is ready!'
+
+        # Install dependencies
+        composer install
+
+        # Create database schema
+        php bin/console doctrine:schema:create --env=test
+
+        # Run tests
+        ./vendor/bin/phpunit
+      "
+
+  mariadb-test:
+    image: mariadb:10.11
+    environment:
+      MYSQL_ROOT_PASSWORD: root_test_password
+      MYSQL_DATABASE: ssh_test
+      MYSQL_USER: ssh_test
+      MYSQL_PASSWORD: ssh_test_password
+    volumes:
+      - ./docker/test-db-init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - ssh-test-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "ssh_test", "-pssh_test_password"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    tmpfs:
+      - /var/lib/mysql:rw,noexec,nosuid,size=1024m
+
+networks:
+  ssh-test-network:
+    driver: bridge

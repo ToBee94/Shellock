@@ -1,0 +1,301 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Dashboard - Shellock{% endblock %}
+
+{% block body %}
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-900">Dashboard</h1>
+            <p class="text-gray-600">Welcome back, {{ user.username }}!</p>
+        </div>
+        <div class="text-right">
+            <p class="text-sm text-gray-500">Organization</p>
+            <p class="font-medium text-gray-900">{{ user.unit.name }}</p>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="card">
+            <div class="card-body">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <div class="text-3xl">👥</div>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-500">Total Users</p>
+                        <p class="text-2xl font-bold text-gray-900">{{ stats.total_users }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <div class="text-3xl">🔑</div>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-500">SSH Keys</p>
+                        <p class="text-2xl font-bold text-gray-900">{{ stats.total_ssh_keys }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <div class="text-3xl">🖥️</div>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-500">Servers</p>
+                        <p class="text-2xl font-bold text-gray-900">{{ stats.total_servers }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <div class="text-3xl">🟢</div>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-500">Active Sessions</p>
+                        <p class="text-2xl font-bold text-gray-900">{{ stats.active_sessions }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="text-lg font-semibold text-gray-900">Quick Actions</h2>
+        </div>
+        <div class="card-body">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <a href="{{ path('ssh_keys') }}" class="btn btn-primary">
+                    🔑 Manage SSH Keys
+                </a>
+                <a href="{{ path('servers') }}" class="btn btn-secondary">
+                    🖥️ Manage Servers
+                </a>
+                <a href="{{ path('users') }}" class="btn btn-secondary">
+                    👥 Manage Users
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="card">
+        <div class="card-header">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-semibold text-gray-900">Recent Activity</h2>
+                {% if user.hasPermission('view_audit_logs') %}
+                    <a href="{{ path('audit_logs') }}" class="text-sm text-blue-600 hover:text-blue-500">
+                        View all →
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="card-body">
+            <div id="recentActivityContainer">
+                <div class="text-center py-4 text-gray-500">
+                    <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                    Loading recent activity...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Information -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="text-lg font-semibold text-gray-900">System Information</h2>
+        </div>
+        <div class="card-body">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <h3 class="text-sm font-medium text-gray-900 mb-2">User Information</h3>
+                    <dl class="space-y-1">
+                        <div class="flex justify-between">
+                            <dt class="text-sm text-gray-500">Username:</dt>
+                            <dd class="text-sm text-gray-900">{{ user.username }}</dd>
+                        </div>
+                        <div class="flex justify-between">
+                            <dt class="text-sm text-gray-500">Email:</dt>
+                            <dd class="text-sm text-gray-900">{{ user.email }}</dd>
+                        </div>
+                        <div class="flex justify-between">
+                            <dt class="text-sm text-gray-500">Role:</dt>
+                            <dd class="text-sm text-gray-900">
+                                {% for role in user.roles %}
+                                    <span class="badge badge-info">{{ role }}</span>
+                                {% endfor %}
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
+                <div>
+                    <h3 class="text-sm font-medium text-gray-900 mb-2">Organization</h3>
+                    <dl class="space-y-1">
+                        <div class="flex justify-between">
+                            <dt class="text-sm text-gray-500">Name:</dt>
+                            <dd class="text-sm text-gray-900">{{ user.unit.name }}</dd>
+                        </div>
+                        {% if user.unit.description %}
+                        <div class="flex justify-between">
+                            <dt class="text-sm text-gray-500">Description:</dt>
+                            <dd class="text-sm text-gray-900">{{ user.unit.description }}</dd>
+                        </div>
+                        {% endif %}
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadRecentActivity();
+});
+
+function loadRecentActivity() {
+    // Only load if user has permission to view audit logs
+    {% if user.hasPermission('view_audit_logs') %}
+        makeRequest('/api/audit-logs?limit=5&offset=0')
+            .then(data => {
+                if (data.error) {
+                    showActivityError('Failed to load recent activity');
+                    return;
+                }
+
+                renderRecentActivity(data.auditLogs);
+            })
+            .catch(error => {
+                showActivityError('Failed to load recent activity');
+                console.error('Error loading recent activity:', error);
+            });
+    {% else %}
+        showNoPermissionMessage();
+    {% endif %}
+}
+
+function renderRecentActivity(auditLogs) {
+    const container = document.getElementById('recentActivityContainer');
+
+    if (auditLogs.length === 0) {
+        container.innerHTML = `
+            <div class="text-center py-4 text-gray-500">
+                <div class="text-4xl mb-2">📋</div>
+                <p>No recent activity found</p>
+                <p class="text-xs">Activity will appear here when actions are performed</p>
+            </div>
+        `;
+        return;
+    }
+
+    const activityHTML = auditLogs.map(log => {
+        const icon = getActivityIcon(log.action, log.severity);
+        const timeAgo = getTimeAgo(log.timestamp);
+        const description = getActivityDescription(log);
+
+        return `
+            <div class="flex items-start space-x-3 py-3 border-b border-gray-100 last:border-b-0">
+                <div class="flex-shrink-0">
+                    <div class="w-8 h-8 ${icon.bgColor} rounded-full flex items-center justify-center">
+                        <span class="${icon.textColor} text-sm">${icon.symbol}</span>
+                    </div>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm text-gray-900">
+                        ${description}
+                    </p>
+                    <p class="text-xs text-gray-500">${timeAgo}</p>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    container.innerHTML = `<div class="space-y-0">${activityHTML}</div>`;
+}
+
+function getActivityIcon(action, severity) {
+    const icons = {
+        'server_created': { symbol: '🖥️', bgColor: 'bg-green-100', textColor: 'text-green-600' },
+        'server_deleted': { symbol: '🗑️', bgColor: 'bg-red-100', textColor: 'text-red-600' },
+        'user_created': { symbol: '👤', bgColor: 'bg-blue-100', textColor: 'text-blue-600' },
+        'ssh_key_created': { symbol: '🔑', bgColor: 'bg-purple-100', textColor: 'text-purple-600' },
+        'login_attempt': { symbol: '🔐', bgColor: 'bg-cyan-100', textColor: 'text-cyan-600' },
+        'access_granted': { symbol: '✅', bgColor: 'bg-green-100', textColor: 'text-green-600' }
+    };
+
+    const severityIcons = {
+        'critical': { symbol: '❌', bgColor: 'bg-red-100', textColor: 'text-red-600' },
+        'high': { symbol: '⚠️', bgColor: 'bg-orange-100', textColor: 'text-orange-600' },
+        'warning': { symbol: '⚠️', bgColor: 'bg-yellow-100', textColor: 'text-yellow-600' },
+        'info': { symbol: 'ℹ️', bgColor: 'bg-blue-100', textColor: 'text-blue-600' },
+        'low': { symbol: '📝', bgColor: 'bg-gray-100', textColor: 'text-gray-600' }
+    };
+
+    return icons[action] || severityIcons[severity] || { symbol: '📝', bgColor: 'bg-gray-100', textColor: 'text-gray-600' };
+}
+
+function getActivityDescription(log) {
+    const user = log.username || 'System';
+    const action = log.action.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    const resource = log.resourceName || log.resourceType.replace(/_/g, ' ');
+
+    return `<span class="font-medium">${user}</span> ${action.toLowerCase()} ${resource}`;
+}
+
+function getTimeAgo(timestamp) {
+    const now = new Date();
+    const past = new Date(timestamp);
+    const diffInSeconds = Math.floor((now - past) / 1000);
+
+    if (diffInSeconds < 60) {
+        return 'Just now';
+    } else if (diffInSeconds < 3600) {
+        const minutes = Math.floor(diffInSeconds / 60);
+        return `${minutes} minute${minutes > 1 ? 's' : ''} ago`;
+    } else if (diffInSeconds < 86400) {
+        const hours = Math.floor(diffInSeconds / 3600);
+        return `${hours} hour${hours > 1 ? 's' : ''} ago`;
+    } else {
+        const days = Math.floor(diffInSeconds / 86400);
+        return `${days} day${days > 1 ? 's' : ''} ago`;
+    }
+}
+
+function showActivityError(message) {
+    const container = document.getElementById('recentActivityContainer');
+    container.innerHTML = `
+        <div class="text-center py-4 text-gray-500">
+            <div class="text-2xl mb-2">⚠️</div>
+            <p>${message}</p>
+        </div>
+    `;
+}
+
+function showNoPermissionMessage() {
+    const container = document.getElementById('recentActivityContainer');
+    container.innerHTML = `
+        <div class="text-center py-4 text-gray-500">
+            <div class="text-2xl mb-2">🔒</div>
+            <p>Insufficient permissions to view activity</p>
+            <p class="text-xs">Contact your administrator for access</p>
+        </div>
+    `;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,275 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Servers - Shellock{% endblock %}
+
+{% block body %}
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <h1 class="text-3xl font-bold text-gray-900">Servers</h1>
+        <button type="button" class="btn btn-primary" onclick="showAddServerModal()">
+            ➕ Add Server
+        </button>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="text-lg font-semibold text-gray-900">Managed Servers</h2>
+        </div>
+        <div class="card-body">
+            {% if servers|length > 0 %}
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Hostname</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Registration Code</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            {% for server in servers %}
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                                        {{ server.hostname }}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        {{ server.description ?? 'No description' }}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        {% if server.isRegistered %}
+                                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                                Registered
+                                            </span>
+                                        {% else %}
+                                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">
+                                                Pending Registration
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        {% if not server.isRegistered %}
+                                            <code class="bg-gray-100 px-2 py-1 rounded text-xs">{{ server.registrationCode }}</code>
+                                        {% else %}
+                                            <span class="text-gray-400">Registered</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                        {{ server.createdAt|date('Y-m-d H:i') }}
+                                    </td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                        <a href="{{ path('servers_show', {serverId: server.id}) }}" class="text-blue-600 hover:text-blue-900 mr-3">👁️ View</a>
+                                        {% if not server.isRegistered %}
+                                            <button onclick="showBashCommand('{{ server.registrationCode }}')" class="text-green-600 hover:text-green-900 mr-3">⚙️ Setup</button>
+                                        {% endif %}
+                                        <button onclick="deleteServer('{{ server.id }}', '{{ server.hostname }}')" class="text-red-600 hover:text-red-900">🗑️ Delete</button>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-8">
+                    <div class="text-6xl mb-4">🖥️</div>
+                    <p class="text-gray-500 mb-4">No servers registered yet.</p>
+                    <button type="button" class="btn btn-primary" onclick="showAddServerModal()">Register your first server</button>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="text-lg font-semibold text-gray-900">Server Registration</h2>
+        </div>
+        <div class="card-body">
+            <div class="space-y-4">
+                <div>
+                    <h3 class="font-medium text-gray-900 mb-2">1. Add a server first</h3>
+                    <p class="text-gray-600 mb-2">Click "Add Server" above to create a server and get a download link for the registration script.</p>
+                </div>
+                <div>
+                    <h3 class="font-medium text-gray-900 mb-2">2. Run on your server</h3>
+                    <pre class="bg-gray-100 p-3 rounded text-sm overflow-x-auto"><code>chmod +x register-server.sh
+./register-server.sh</code></pre>
+                </div>
+                <div>
+                    <h3 class="font-medium text-gray-900 mb-2">3. Server will appear here</h3>
+                    <p class="text-gray-600">Once registered, you can manage SSH key access for each server.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bash Command Modal -->
+<div id="bashCommandModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-3/4 max-w-4xl shadow-lg rounded-md bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg font-medium text-gray-900 mb-4">Server Setup Command</h3>
+            <div class="bg-gray-50 p-4 rounded-lg mb-4">
+                <p class="text-sm text-gray-700 mb-3">
+                    Run this command on your server as root to automatically download and execute the setup script:
+                </p>
+                <div class="bg-black text-green-400 p-4 rounded font-mono text-sm overflow-x-auto">
+                    <code id="bashCommandText"></code>
+                    <button onclick="copyBashCommand()" class="ml-2 text-blue-400 hover:text-blue-300">
+                        📋 Copy
+                    </button>
+                </div>
+            </div>
+            <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4">
+                <h4 class="font-medium text-yellow-800 mb-2">⚠️ Important:</h4>
+                <ul class="text-sm text-yellow-700 space-y-1">
+                    <li>• This command must be run as root (use sudo)</li>
+                    <li>• Make sure curl and jq are installed on your server</li>
+                    <li>• The script will modify your SSH configuration</li>
+                    <li>• A backup of your current SSH config will be created</li>
+                </ul>
+            </div>
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
+                <h4 class="font-medium text-blue-800 mb-2">📦 Install Dependencies:</h4>
+                <div class="text-sm text-blue-700 space-y-2">
+                    <div><strong>Ubuntu/Debian:</strong> <code class="bg-blue-100 px-1 rounded">apt update && apt install -y curl jq sudo</code></div>
+                    <div><strong>RHEL/CentOS/Rocky:</strong> <code class="bg-blue-100 px-1 rounded">yum install -y curl jq sudo</code> or <code class="bg-blue-100 px-1 rounded">dnf install -y curl jq sudo</code></div>
+                    <div><strong>Alpine Linux:</strong> <code class="bg-blue-100 px-1 rounded">apk add curl jq sudo</code></div>
+                    <div><strong>Arch Linux:</strong> <code class="bg-blue-100 px-1 rounded">pacman -S curl jq sudo</code></div>
+                    <div><strong>openSUSE:</strong> <code class="bg-blue-100 px-1 rounded">zypper install curl jq sudo</code></div>
+                </div>
+            </div>
+            <div class="flex justify-end">
+                <button type="button" onclick="hideBashCommandModal()"
+                        class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-500">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Server Modal -->
+<div id="addServerModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+    <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg font-medium text-gray-900 mb-4">Add New Server</h3>
+            <form id="addServerForm" class="space-y-4">
+                <div>
+                    <label for="hostname" class="block text-sm font-medium text-gray-700">Hostname</label>
+                    <input type="text" id="hostname" name="hostname" required
+                           class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                           placeholder="server.example.com">
+                </div>
+                <div>
+                    <label for="description" class="block text-sm font-medium text-gray-700">Description (optional)</label>
+                    <textarea id="description" name="description" rows="3"
+                              class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                              placeholder="Description of this server"></textarea>
+                </div>
+                <div class="flex justify-end space-x-3 pt-4">
+                    <button type="button" onclick="hideAddServerModal()"
+                            class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-500">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                            class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        Add Server
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function showAddServerModal() {
+    document.getElementById('addServerModal').classList.remove('hidden');
+}
+
+function hideAddServerModal() {
+    document.getElementById('addServerModal').classList.add('hidden');
+    document.getElementById('addServerForm').reset();
+}
+
+document.getElementById('addServerForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const formData = new FormData(this);
+    const data = {
+        hostname: formData.get('hostname'),
+        description: formData.get('description')
+    };
+
+    // Remove empty description
+    if (!data.description) {
+        delete data.description;
+    }
+
+    makeRequest('/api/servers', {
+        method: 'POST',
+        body: JSON.stringify(data)
+    })
+    .then(response => {
+        showNotification('Server added successfully!', 'success');
+        hideAddServerModal();
+        // Reload the page to show the new server
+        window.location.reload();
+    })
+    .catch(error => {
+        showNotification('Failed to add server: ' + error.message, 'danger');
+    });
+});
+
+// Close modal when clicking outside
+document.getElementById('addServerModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        hideAddServerModal();
+    }
+});
+
+function deleteServer(serverId, hostname) {
+    if (!confirm(`Are you sure you want to delete server "${hostname}"? This action cannot be undone.`)) {
+        return;
+    }
+
+    makeRequest(`/api/servers/${serverId}`, {
+        method: 'DELETE'
+    })
+    .then(response => {
+        showNotification('Server deleted successfully!', 'success');
+        // Reload the page to update the server list
+        window.location.reload();
+    })
+    .catch(error => {
+        showNotification('Failed to delete server: ' + error.message, 'danger');
+    });
+}
+
+function showBashCommand(registrationCode) {
+    const baseUrl = window.location.origin;
+    const bashCommand = `curl -fsSL "${baseUrl}/api/server-setup/script/${registrationCode}" | sudo bash`;
+
+    document.getElementById('bashCommandText').textContent = bashCommand;
+    document.getElementById('bashCommandModal').classList.remove('hidden');
+}
+
+function hideBashCommandModal() {
+    document.getElementById('bashCommandModal').classList.add('hidden');
+}
+
+function copyBashCommand() {
+    const commandText = document.getElementById('bashCommandText').textContent;
+    copyToClipboard(commandText);
+    showNotification('Bash command copied to clipboard!', 'success');
+}
+
+// Close bash command modal when clicking outside
+document.getElementById('bashCommandModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        hideBashCommandModal();
+    }
+});
+</script>
+{% endblock %}
